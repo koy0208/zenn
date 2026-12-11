@@ -4,7 +4,7 @@ emoji: "🧪"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: [dbt, dataengineering, ai, tdd, test]
 published: false
-published_at: 2026-12-14 08:00
+published_at: 2026-12-15 08:00
 publication_name: finatext
 ---
 
@@ -13,7 +13,7 @@ publication_name: finatext
 旧タイトル：AIに伝わり、AIを導くデータ基盤：dbtで組む「検証」と「仕様理解」のハーネス
 -->
 
-<!-- TODO: アドベントカレンダーの記事なら、ここに案内の1行を入れる -->
+この記事は、[dbt Advent Calendar 2026](https://qiita.com/advent-calendar/2026/dbt)の15日目の記事です。
 
 ## はじめに
 ナウキャストでは日々AI活用の幅を広げており、データエンジニアリングの領域でも取り入れる場面が増えてきました。
@@ -54,7 +54,6 @@ TDDは、コードを書く前に仕様を整理してテストに落とし込�
 ロジックと実データの層は、AIにとってのデータ仕様書（コンテキスト）の役割を果たしてくれます。そして制御の層は、その仕様書を正しく作らせ、最新に保ち続けるための仕組みです。
 
 
-<!-- TODO: 3層の関係を示す図を1枚 -->
 ## 具体的にどうやるか？
 ここからは、「注文データ（`stg_orders`）から、注文のファクトテーブル（`fct_orders`）をつくる」という例で、TDDの流れを追ってみましょう。
 
