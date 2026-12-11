@@ -80,8 +80,8 @@ TDDは、コードを書く前に仕様を整理してテストに落とし込�
 まずはテストやYAMLの定義を何も置かず、先ほどのプロンプトだけをAIに渡して `fct_orders.sql` を作ってもらうケースから見ていきます。
 たとえば、次のようなSQLができあがったとします。
 
-```sql
--- fct_orders.sql（ケースA：起こりうる誤りを再現した例）
+```sql:fct_orders.sql
+-- ケースA：起こりうる誤りを再現した例
 with orders as (
     select * from {{ ref('stg_orders') }}
 )
@@ -126,11 +126,11 @@ where status not in ('cancelled')
 ### ケースB：ハーネスあり
 次に、ハーネスを整えた状態で同じプロンプトをAIに渡してみます。
 
-1. 要件定義：上流のYAMLから仕様を言語化する
+#### 1. 要件定義：上流のYAMLから仕様を言語化する
 
 いきなりSQLを書き始めるのではなく、まずは `stg_orders.yml` を読み込んで仕様を整理するところから。
 
-```yaml
+```yaml:stg_orders.yml
 models:
   - name: stg_orders
     columns:
@@ -150,12 +150,12 @@ models:
   - 計算ロジック：`amount < 3000` は送料 500、`amount >= 3000` は 0
   - 品質要件：`order_id` は `unique` / `not_null`、`total_amount` は `not_null`
 
-2. テストを先に書く
+#### 2. テストを先に書く
 
 仕様が固まったら、SQLより先にテストを書かせるステップです。
 このテストはコード品質を守るだけでなく、この先モデルが参照されるときのコンテキストにもなってくれます。
 
-```yaml
+```yaml:fct_orders.yml
 models:
   - name: fct_orders
     columns:
@@ -182,12 +182,12 @@ unit_tests:
         - { order_id: 3, status: 'shipped',   amount: 5000, shipping_fee: 0,   total_amount: 5000 }
 ```
 
-3. SQLを実装する
+#### 3. SQLを実装する
 
 続いて `fct_orders.sql` を実装し、Unit Test を走らせます。
 もしAIが `amount > 3000` と境界値を書き間違えたり、対象の `status` を取りこぼしたりしても、テストが FAIL して気づける仕組みです。そのため、AI自身の手で修正まで完結できます。
 
-```sql
+```sql:fct_orders.sql
 with orders as (
     select * from {{ ref('stg_orders') }}
 )
@@ -202,7 +202,7 @@ from orders
 where status in ('completed', 'shipped')
 ```
 
-4. 仕様にないエラーを検知し、人間に確認する
+#### 4. 仕様にないエラーを検知し、人間に確認する
 
 最後に `dbt build` で実データを流してみると、`total_amount` の `not_null` テストが FAIL します。
 AIはこれを勝手に判断せず、人間へどう対応すべきか確認してくれる流れです。
@@ -221,7 +221,9 @@ AIからの確認（例）
 | 実データの異常 | 気づかない（`total_amount` が NULL のまま） | `not_null` が検知し、人間に方針を確認する |
 | 人間の役割 | 出力を手作業で確認する | 仕様のすり合わせと、異常時の判断 |
 
+:::message
 なお、どこまでをAIに任せるかは、組織やチームの方針によって変わってきます。ここではAIが自分でテストを流す形で紹介しましたが、弊社ではAIに `dbt build` などの実行権限は渡していません。人間がビルドを実行して結果をAIへ返す運用にして、意図的に人間をループへ組み込んでいます。
+:::
 
 ## 制御のハーネス
 制御のハーネスは、TDD全体の流れをうまくオーケストレーションするための仕組みです。
@@ -242,7 +244,7 @@ stg_orders から fct_orders をTDDで実装してください
 
 たとえば、ルール定義は次のような設計です。
 
-```markdown
+```markdown:CLAUDE.md
 ## dbt 開発ルール
 ### TDDの進め方
 1. SQLを書く前に、必ず上流モデルのYAMLを確認して仕様を言語化し、ユーザーと合意する
