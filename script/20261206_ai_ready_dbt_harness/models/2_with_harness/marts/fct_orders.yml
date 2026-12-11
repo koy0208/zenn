@@ -1,0 +1,34 @@
+models:
+  - name: fct_orders
+    description: >
+      売上対象の注文。1行 = 1注文。
+      completed / shipped の注文だけを対象にし、paid / cancelled は含めない。
+    columns:
+      - name: order_id
+        description: 注文ID（主キー）
+        data_tests: [unique, not_null]
+      - name: shipping_fee
+        description: 送料（円）。注文金額が3,000円未満なら500、3,000円以上なら0。
+      - name: total_amount
+        description: 合計金額（円）。amount + shipping_fee。
+        data_tests: [not_null]
+
+unit_tests:
+  - name: test_fct_orders_shipping
+    description: >
+      completed / shipped だけを対象にする。
+      送料は3,000円未満で500円、3,000円ちょうどから0円になる。
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - { order_id: 1, status: 'completed', amount: 2000 }
+          - { order_id: 2, status: 'completed', amount: 3000 }
+          - { order_id: 3, status: 'shipped',   amount: 5000 }
+          - { order_id: 4, status: 'cancelled', amount: 4000 }
+          - { order_id: 6, status: 'paid',      amount: 2000 }
+    expect:
+      rows:
+        - { order_id: 1, status: 'completed', amount: 2000, shipping_fee: 500, total_amount: 2500 }
+        - { order_id: 2, status: 'completed', amount: 3000, shipping_fee: 0,   total_amount: 3000 }
+        - { order_id: 3, status: 'shipped',   amount: 5000, shipping_fee: 0,   total_amount: 5000 }

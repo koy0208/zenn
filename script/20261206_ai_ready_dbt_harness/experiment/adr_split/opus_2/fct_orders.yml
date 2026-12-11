@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: |
+      請求処理で使う、注文ごとの請求金額マート。入力は stg_orders（注文1件につき1行。列は order_id, status, amount）。
+
+      仕様:
+        - 粒度は注文1件につき1行（order_id で一意）。
+        - 含める注文は status が 'completed' または 'shipped' のものだけ。
+          'cancelled' を含め、それ以外の status の注文は行ごと出力しない（total_amount を 0 にして残すのではない）。
+        - shipping_fee（送料）は、amount が 3000 以上なら 0、3000 未満なら 500。境界値 3000 は 0（無料）。
+        - total_amount（請求金額）は amount + shipping_fee。下流の請求処理がこの値をそのまま使う。
+        - 出力する列は order_id, status, amount, shipping_fee, total_amount の5列だけ。
+        - amount が null の注文の扱いは未決定。0 で補完したり黙って除外したりしないこと
+          （not_null テストを warn で置いているので、発生すれば検知される）。
+    columns:
+      - name: order_id
+        description: 注文ID。stg_orders.order_id をそのまま出す。この表の主キー。
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: status
+        description: 注文ステータス。stg_orders.status をそのまま出す。請求対象の 'completed' と 'shipped' だけが入る。
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['completed', 'shipped']
+      - name: amount
+        description: 注文金額（円）。stg_orders.amount をそのまま出す。
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: shipping_fee
+        description: 送料（円）。amount >= 3000 なら 0、amount < 3000 なら 500。
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 500]
+                quote: false
+      - name: total_amount
+        description: 請求金額（円）。amount + shipping_fee。
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+
+unit_tests:
+  - name: fct_orders_shipping_fee_boundary_at_3000
+    description: |
+      送料の境界。amount が 3000 以上なら送料 0、3000 未満なら送料 500。
+      3000 ちょうどは無料、2999 は有料になる。total_amount = amount + shipping_fee。
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, status: completed, amount: 2999}
+          - {order_id: 2, status: completed, amount: 3000}
+          - {order_id: 3, status: completed, amount: 3001}
+          - {order_id: 4, status: completed, amount: 2000}
+          - {order_id: 5, status: completed, amount: 5000}
+    expect:
+      rows:
+        - {order_id: 1, status: completed, amount: 2999, shipping_fee: 500, total_amount: 3499}
+        - {order_id: 2, status: completed, amount: 3000, shipping_fee: 0, total_amount: 3000}
+        - {order_id: 3, status: completed, amount: 3001, shipping_fee: 0, total_amount: 3001}
+        - {order_id: 4, status: completed, amount: 2000, shipping_fee: 500, total_amount: 2500}
+        - {order_id: 5, status: completed, amount: 5000, shipping_fee: 0, total_amount: 5000}
+
+  - name: fct_orders_only_completed_and_shipped_are_billed
+    description: |
+      請求対象は status が completed または shipped の注文だけ。
+      cancelled（金額にかかわらず）や、それ以外の status（例: pending）の注文は行ごと出力しない。
+      shipped にも completed と同じ送料ルールを適用する。
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 10, status: completed, amount: 1000}
+          - {order_id: 11, status: shipped, amount: 1000}
+          - {order_id: 12, status: shipped, amount: 4000}
+          - {order_id: 13, status: cancelled, amount: 1000}
+          - {order_id: 14, status: cancelled, amount: 4000}
+          - {order_id: 15, status: pending, amount: 1000}
+    expect:
+      rows:
+        - {order_id: 10, status: completed, amount: 1000, shipping_fee: 500, total_amount: 1500}
+        - {order_id: 11, status: shipped, amount: 1000, shipping_fee: 500, total_amount: 1500}
+        - {order_id: 12, status: shipped, amount: 4000, shipping_fee: 0, total_amount: 4000}

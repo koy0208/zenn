@@ -1,0 +1,7 @@
+order_id,status,amount
+1,completed,2000
+2,completed,3000
+3,shipped,5000
+4,cancelled,4000
+5,completed,
+6,paid,2000

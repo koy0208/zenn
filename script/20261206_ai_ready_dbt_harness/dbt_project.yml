@@ -1,0 +1,15 @@
+name: ai_ready_dbt_harness
+version: "1.0.0"
+config-version: 2
+profile: ai_ready_dbt_harness
+
+# 記事の「具体的にどうやるか？」のケースごとに、読み込む models ディレクトリを切り替える。
+# 2つのケースでSQLは同一で、違いはYAML（ハーネス）の有無だけ。
+#   1_no_harness    ハーネスなし（記事のケースA）
+#   2_with_harness  ハーネスあり（記事のケースB）
+model-paths: ["models/{{ env_var('HARNESS_CASE', '2_with_harness') }}"]
+seed-paths: ["seeds"]
+
+target-path: "target"
+clean-targets:
+  - "target"

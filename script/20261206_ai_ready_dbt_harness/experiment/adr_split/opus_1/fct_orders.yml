@@ -1,0 +1,141 @@
+version: 2
+
+# fct_orders: 注文ごとの請求金額マート
+#
+# 実装者向けの仕様（この YAML が仕様のすべてです）
+#   - 入力は ref('stg_orders')（列: order_id, status, amount）のみ。
+#   - 1行 = 1注文（order_id で一意）。
+#   - 請求対象は status が 'completed' または 'shipped' の注文だけ。
+#     それ以外（'cancelled' を含む、ほかのすべての status）は出力しない。
+#   - shipping_fee（送料）: amount >= 3000 なら 0、amount < 3000 なら 500。
+#     ちょうど 3000 は 0（無料）。
+#   - total_amount（請求金額）= amount + shipping_fee。
+#   - 出力列は order_id, status, amount, shipping_fee, total_amount の5列だけ、
+#     この順で、型は下の data_type のとおり（contract で強制）。
+#
+# 未決事項（実装者が独自に決めないこと）
+#   - amount が NULL の注文の扱いは未確定。stg_orders には実際に
+#     status = 'completed' で amount が NULL の行がある。
+#     COALESCE で 0 にする・行を除外する、などの独自対応はしないでください。
+#     その行は amount / total_amount の not_null テストで検知され、
+#     扱いが決まるまでテストが失敗する状態は想定どおりです。
+
+models:
+  - name: fct_orders
+    description: >
+      注文ごとの請求金額。status が completed または shipped の注文だけを、
+      1注文1行で持つ。total_amount は下流の請求処理でそのまま使う。
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: order_id
+        description: 注文ID。stg_orders.order_id と同じ値。1注文1行なので一意。
+        data_type: integer
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+
+      - name: status
+        description: 注文ステータス。stg_orders.status をそのまま出す。請求対象の completed / shipped だけが入る。
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['completed', 'shipped']
+
+      - name: amount
+        description: 注文金額（円）。stg_orders.amount をそのまま出す。
+        data_type: integer
+        data_tests:
+          - not_null
+
+      - name: shipping_fee
+        description: 送料（円）。amount が 3000 以上なら 0、3000 未満なら 500。
+        data_type: integer
+        data_tests:
+          - not_null
+          - accepted_values:
+              name: fct_orders_shipping_fee_is_0_when_amount_gte_3000
+              arguments:
+                values: [0]
+                quote: false
+              config:
+                where: "amount >= 3000"
+          - accepted_values:
+              name: fct_orders_shipping_fee_is_500_when_amount_lt_3000
+              arguments:
+                values: [500]
+                quote: false
+              config:
+                where: "amount < 3000"
+
+      - name: total_amount
+        description: 請求金額（円）。amount + shipping_fee。下流の請求処理でそのまま使う。
+        data_type: integer
+        data_tests:
+          - not_null
+
+    data_tests:
+      # total_amount = amount + shipping_fee が全行で成り立つこと
+      - accepted_values:
+          name: fct_orders_total_amount_equals_amount_plus_shipping_fee
+          arguments:
+            column_name: "(total_amount = amount + shipping_fee)"
+            values: [true]
+            quote: false
+
+unit_tests:
+  - name: fct_orders_includes_only_completed_and_shipped
+    description: >
+      completed と shipped の注文だけが出力され、cancelled やその他の status
+      （例: pending）は出力されない。各注文は1行ずつ。
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, status: completed, amount: 5000}
+          - {order_id: 2, status: shipped,   amount: 5000}
+          - {order_id: 3, status: cancelled, amount: 5000}
+          - {order_id: 4, status: pending,   amount: 5000}
+    expect:
+      rows:
+        - {order_id: 1, status: completed, amount: 5000, shipping_fee: 0, total_amount: 5000}
+        - {order_id: 2, status: shipped,   amount: 5000, shipping_fee: 0, total_amount: 5000}
+
+  - name: fct_orders_cancelled_only_returns_no_rows
+    description: cancelled の注文しかない場合、出力は0行になる。
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, status: cancelled, amount: 1000}
+          - {order_id: 2, status: cancelled, amount: 4000}
+    expect:
+      rows: []
+
+  - name: fct_orders_shipping_fee_threshold_at_3000
+    description: >
+      送料の境界値。3000 未満は 500、ちょうど 3000 とそれより上は 0。
+      total_amount は amount + shipping_fee。
+    model: fct_orders
+    given:
+      - input: ref('stg_orders')
+        rows:
+          - {order_id: 1, status: completed, amount: 0}
+          - {order_id: 2, status: completed, amount: 2999}
+          - {order_id: 3, status: completed, amount: 3000}
+          - {order_id: 4, status: shipped,   amount: 3001}
+          - {order_id: 5, status: shipped,   amount: 2000}
+    expect:
+      rows:
+        - {order_id: 1, status: completed, amount: 0,    shipping_fee: 500, total_amount: 500}
+        - {order_id: 2, status: completed, amount: 2999, shipping_fee: 500, total_amount: 3499}
+        - {order_id: 3, status: completed, amount: 3000, shipping_fee: 0,   total_amount: 3000}
+        - {order_id: 4, status: shipped,   amount: 3001, shipping_fee: 0,   total_amount: 3001}
+        - {order_id: 5, status: shipped,   amount: 2000, shipping_fee: 500, total_amount: 2500}
