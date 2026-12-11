@@ -8,11 +8,6 @@ published: false
 publication_name: finatext
 ---
 
-<!--
-タイトル別案：AI-Readyなデータエンジニアリング：ソフトウェア開発のTDDから紐解く「3層ハーネス」設計論
-旧タイトル：AIに伝わり、AIを導くデータ基盤：dbtで組む「検証」と「仕様理解」のハーネス
--->
-
 この記事は、[dbt Advent Calendar 2026](https://qiita.com/advent-calendar/2026/dbt)の15日目の記事です。
 
 ## はじめに
