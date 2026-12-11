@@ -4,7 +4,7 @@ emoji: "🧪"
 type: "tech" # tech: 技術記事 / idea: アイデア
 topics: [dbt, dataengineering, ai, tdd, test]
 published: false
-published_at: 2026-12-15 08:00
+# published_at: 2026-12-15 08:00 # 公開するときに published: true とあわせて戻す
 publication_name: finatext
 ---
 
