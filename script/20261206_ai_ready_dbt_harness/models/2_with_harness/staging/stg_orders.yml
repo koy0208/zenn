@@ -1,0 +1,15 @@
+models:
+  - name: stg_orders
+    description: 注文データ。1行 = 1注文。
+    columns:
+      - name: order_id
+        description: 注文ID（主キー）
+        data_tests: [unique, not_null]
+      - name: status
+        description: 注文ステータス
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["completed", "shipped", "paid", "cancelled"]
+      - name: amount
+        description: 注文金額（円、送料を含まない）

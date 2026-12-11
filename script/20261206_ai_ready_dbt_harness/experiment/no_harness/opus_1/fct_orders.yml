@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: >
+      完了（status = 'completed'）した注文ごとの請求金額。
+      請求金額 = 商品金額 + 送料。送料は商品金額 3,000円以上で無料、それ未満は 500円。
+      amount が NULL の注文は shipping_fee / billing_amount も NULL になる。
+    columns:
+      - name: order_id
+        description: 注文ID
+        data_tests:
+          - unique
+          - not_null
+      - name: amount
+        description: 商品金額（円）。stg_orders.amount をそのまま引き継ぐ
+      - name: shipping_fee
+        description: 送料（円）。amount >= 3000 なら 0、それ以外は 500
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 500]
+                quote: false
+      - name: billing_amount
+        description: 請求金額（円）= amount + shipping_fee

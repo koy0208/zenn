@@ -1,0 +1,8 @@
+ai_ready_dbt_harness:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ./dev.duckdb
+      schema: main
+      threads: 1
