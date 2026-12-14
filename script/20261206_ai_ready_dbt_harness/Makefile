@@ -1,4 +1,4 @@
-# 記事の「具体的にどうやるか？」のケースA・ケースBを再現する。
+# 記事のケースA・ケースBを再現する。
 # 2つのケースは同じSQLに同じコマンドを流す。違いはYAML（ハーネス）の有無だけ。
 # PATH 上の dbt ではなく、script/pyproject.toml の dbt-duckdb を使う。
 DBT ?= uv run dbt
